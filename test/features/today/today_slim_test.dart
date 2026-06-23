@@ -39,6 +39,11 @@ void main() {
 
   test('Today renders a BuddyHero', () {
     expect(src.contains('_BuddyHero'), isTrue);
+    // Hero uses rotation + pose anim helpers; stills remain as fallback.
+    expect(src.contains('BuddyAsset.animRotationFor'), isTrue);
+    expect(src.contains('BuddyAsset.animFor'), isTrue);
+    expect(src.contains('BuddyAsset.allAnimAssets'), isTrue);
     expect(src.contains('BuddyAsset.forPose'), isTrue);
+    expect(src.contains('_BuddyAnimCatalog'), isTrue);
   });
 }

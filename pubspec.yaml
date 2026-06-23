@@ -81,13 +81,19 @@ flutter:
   assets:
     - assets/buddies/fox/
     - assets/buddies/fox/stages/
+    - assets/buddies/fox/anim/
     - assets/buddies/cat/
+    - assets/buddies/cat/anim/
     - assets/buddies/dog/
+    - assets/buddies/dog/anim/
     - assets/buddies/butterfly/
+    - assets/buddies/butterfly/anim/
     - assets/buddies/snake/
     - assets/buddies/snake/stages/
+    - assets/buddies/snake/anim/
     - assets/buddies/bird/
     - assets/buddies/bird/stages/
+    - assets/buddies/bird/anim/
     - assets/buddies/icons/
     - assets/buddies/launcher/
 

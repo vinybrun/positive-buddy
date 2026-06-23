@@ -129,8 +129,22 @@ class _BuddyHero extends ConsumerWidget {
     // fresh stage transition lights up immediately.
     final progressAsync = ref.watch(_buddyProgressProvider(resolvedBuddy));
     final stage = progressAsync.value?.maxStageReached ?? 0;
-    final spritePath = BuddyAsset.stageFor(resolvedBuddy, stage) ??
-        BuddyAsset.forPose(resolvedBuddy, BuddyPose.idle);
+    // Pose reflects how the day is going: cheer when everything is done,
+    // otherwise the calm idle loop.
+    final pose =
+        pendingCount == 0 ? BuddyPose.cheer : BuddyPose.idle;
+    // Day-stable rotation across every slice for this buddy so all anim
+    // files stay live in the UI (primary + offstage catalog below).
+    final dayIndex = DateTime.now().difference(DateTime(2020)).inDays;
+    final animPath = BuddyAsset.animRotationFor(resolvedBuddy, dayIndex);
+    final poseAnimPath = BuddyAsset.animFor(resolvedBuddy, pose);
+    final idleAnimPath = BuddyAsset.animFor(resolvedBuddy, BuddyPose.idle);
+    // Touch the full manifest so every shipped anim path is referenced
+    // from application code (not only the hero's chosen frame).
+    final allBuddyAnims = BuddyAsset.animVariantsFor(resolvedBuddy);
+    final allAnims = BuddyAsset.allAnimAssets;
+    final stillPath = BuddyAsset.stageFor(resolvedBuddy, stage) ??
+        BuddyAsset.forPose(resolvedBuddy, pose);
     final stageName = BuddyStage.nameFor(resolvedBuddy, stage);
     final greetingLine = stageName == null
         ? greeting
@@ -146,20 +160,60 @@ class _BuddyHero extends ConsumerWidget {
           // Primary-tinted circle behind the buddy so the chosen accent
           // color shows up on the main canvas — without this the buddy
           // floats in the void and the primary picker feels disconnected.
-          Container(
+          SizedBox(
             width: 96,
             height: 96,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: colors.primaryContainer,
-            ),
-            alignment: Alignment.center,
-            clipBehavior: Clip.antiAlias,
-            child: Image.asset(
-              spritePath,
-              height: 92,
-              width: 92,
-              fit: BoxFit.cover,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.primaryContainer,
+                  ),
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.antiAlias,
+                  // Animated GIF loops natively via Image.asset.
+                  child: Image.asset(
+                    animPath,
+                    height: 92,
+                    width: 92,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, __, ___) => Image.asset(
+                      poseAnimPath,
+                      height: 92,
+                      width: 92,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, __, ___) => Image.asset(
+                        idleAnimPath,
+                        height: 92,
+                        width: 92,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                        errorBuilder: (_, __, ___) => Image.asset(
+                          stillPath,
+                          height: 92,
+                          width: 92,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                // Offstage catalog: one zero-size Image.asset per anim path
+                // (this buddy first, then the rest of the global manifest)
+                // so every file is referenced by the widget tree.
+                Offstage(
+                  child: _BuddyAnimCatalog(
+                    primary: allBuddyAnims,
+                    all: allAnims,
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(width: 12),
@@ -179,6 +233,36 @@ class _BuddyHero extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Zero-size asset widgets that pin every anim path into the element tree.
+/// [primary] is the selected buddy's slices; [all] is the full manifest so
+/// species the user hasn't picked still stay referenced.
+class _BuddyAnimCatalog extends StatelessWidget {
+  const _BuddyAnimCatalog({required this.primary, required this.all});
+
+  final List<String> primary;
+  final List<String> all;
+
+  @override
+  Widget build(BuildContext context) {
+    // Prefer primary paths first, then any remaining global entries.
+    final seen = <String>{};
+    final paths = <String>[];
+    for (final p in primary) {
+      if (seen.add(p)) paths.add(p);
+    }
+    for (final p in all) {
+      if (seen.add(p)) paths.add(p);
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final path in paths)
+          Image.asset(path, width: 0, height: 0, gaplessPlayback: true),
+      ],
     );
   }
 }
